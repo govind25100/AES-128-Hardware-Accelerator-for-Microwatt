@@ -1,75 +1,78 @@
-# OpenFrame Overview
+# 🔒 AES-128 Hardware Accelerator for Microwatt
 
-The OpenFrame Project provides an empty harness chip that differs significantly from the Caravel and Caravan designs. Unlike Caravel and Caravan, which include integrated SoCs and additional features, OpenFrame offers only the essential padframe, providing users with a clean slate for their custom designs.
+## 📌 Abstract
+This project extends the **Microwatt OpenPOWER CPU** with a **hardware AES-128 encryption accelerator**.  
+The accelerator is implemented as a **memory-mapped Wishbone peripheral** that performs AES-128 block encryption in hardware.  
 
-<img width="256" alt="Screenshot 2024-06-24 at 12 53 39 PM" src="https://github.com/efabless/openframe_timer_example/assets/67271180/ff58b58b-b9c8-4d5e-b9bc-bf344355fa80">
+The CPU writes plaintext and a secret key into registers, triggers the accelerator, and reads back the ciphertext once encryption is complete.  
+This reduces the cycle count compared to software-only AES implementations and demonstrates the usefulness of **custom accelerators in open-source CPUs**.  
 
-## Key Characteristics of OpenFrame
+---
 
-1. **Minimalist Design:** 
-   - No integrated SoC or additional circuitry.
-   - Only includes the padframe, a power-on-reset circuit, and a digital ROM containing the 32-bit project ID.
+## 🎯 Goals
+- ✅ Implement an **AES-128 encryption core** in VHDL/Verilog.  
+- ✅ Integrate it as a **memory-mapped peripheral** connected to Microwatt.  
+- ✅ Provide a **simple driver in C** to offload encryption from the CPU.  
+- ✅ Compare **software AES vs hardware AES** performance.  
+- ✅ Deliver clear documentation, testbenches, and demo programs.  
 
-2. **Padframe Compatibility:**
-   - The padframe design and pin placements match those of the Caravel and Caravan chips, ensuring compatibility and ease of transition between designs.
-   - Pin types are identical, with power and ground pins positioned similarly and the same power domains available.
+---
 
-3. **Flexibility:**
-   - Provides full access to all GPIO controls.
-   - Maximizes the user project area, allowing for greater customization and integration of alternative SoCs or user-specific projects at the same hierarchy level.
+## 🔧 Technical Approach
+1. **Peripheral Interface**  
+   - Use **Wishbone bus** to connect AES block to Microwatt.  
+   - Memory-mapped registers:  
+     - `0x00`: Control/Status (start, done)  
+     - `0x04-0x13`: Key (128-bit, 4 words)  
+     - `0x14-0x23`: Plaintext input (128-bit, 4 words)  
+     - `0x24-0x33`: Ciphertext output (128-bit, 4 words)  
 
-4. **Simplified I/O:**
-   - Pins that previously connected to CPU functions (e.g., flash controller interface, SPI interface, UART) are now repurposed as general-purpose I/O, offering flexibility for various applications.
+2. **AES Core**  
+   - Implements standard AES-128 encryption (10 rounds).  
+   - Supports **ECB mode** for simplicity.  
 
-The OpenFrame harness is ideal for those looking to implement custom SoCs or integrate user projects without the constraints of an existing SoC.
+3. **Software Driver**  
+   - Write key and plaintext via MMIO.  
+   - Trigger AES computation.  
+   - Poll for completion and read ciphertext.  
 
-## Features
+4. **Benchmarking**  
+   - Compare encryption of multiple blocks in:  
+     - (a) pure software AES (C implementation)  
+     - (b) hardware accelerator via MMIO.  
+   - Measure cycle counts and throughput.  
 
-1. 44 configurable GPIOs.
-2. User area of approximately 15mm².
-3. Supports digital, analog, or mixed-signal designs.
+---
 
-# openframe_timer_example
+## 📅 Timeline
+- **Week 1**: Study Microwatt bus + design AES peripheral interface.  
+- **Week 2**: Implement AES-128 core + unit testbenches.  
+- **Week 3**: Integrate peripheral with Microwatt, write C driver.  
+- **Week 4**: Run benchmarks, verify correctness, prepare final documentation + demo video.  
 
-This example implements a simple timer and connects it to the GPIOs.
+---
 
-## Installation and Setup
+## ✅ Deliverables
+- VHDL/Verilog source code for AES-128 accelerator.  
+- Wishbone peripheral wrapper.  
+- Simulation testbenches for AES correctness.  
+- C driver and example programs.  
+- Benchmark results (software vs hardware AES).  
+- Demo video + screenshots.  
 
-First, clone the repository:
+---
 
-```bash
-git clone https://github.com/efabless/openframe_timer_example.git
-cd openframe_timer_example
-```
+## 🌟 Expected Impact
+- Demonstrates the **flexibility of Microwatt** by integrating a real-world cryptographic accelerator.  
+- Provides a **foundation for security-focused extensions** like AES-256, SHA, or RSA accelerators.  
+- Easy to reproduce and extend by other open-source hardware enthusiasts.  
 
-Then, download all dependencies:
+---
 
-```bash
-make setup
-```
+## 📚 References
+- [Microwatt GitHub](https://github.com/antonblanchard/microwatt)  
+- [AES Algorithm Specification (FIPS-197)](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.197.pdf)  
+- [Wishbone Bus Specification](https://cdn.opencores.org/downloads/wbspec_b4.pdf)  
 
-## Hardening the Design
+---
 
-In this example, we will harden the timer. You will need to harden your own design similarly.
-
-```bash
-make user_proj_timer
-```
-
-Once you have hardened your design, integrate it into the OpenFrame wrapper:
-
-```bash
-make openframe_project_wrapper
-```
-
-## Important Notes
-
-1. **Connecting to Power:**
-   - Ensure your design is connected to power using the power pins on the wrapper.
-   - Use the `vccd1_connection` and `vssd1_connection` macros, which contain the necessary vias and nets for power connections.
-
-2. **Flattening the Design:**
-   - If you plan to flatten your design within the `openframe_project_wrapper`, do not buffer the analog pins using standard cells.
-
-3. **Running Custom Steps:**
-   - Execute the custom step in OpenLane that copies the power pins from the template DEF. If this step is skipped, the precheck will fail, and your design will not be powered.
